@@ -1,0 +1,515 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Mindmap: Menentukan PTN Favorit</title>
+  <style>
+    :root {
+      --bg: #0f172a;           /* slate-900 */
+      --card: #111827;         /* gray-900 */
+      --muted: #94a3b8;        /* slate-400 */
+      --text: #e5e7eb;         /* gray-200 */
+      --accent: #38bdf8;       /* sky-400 */
+      --accent-2: #a78bfa;     /* violet-400 */
+      --ok: #4ade80;           /* green-400 */
+      --warn: #fbbf24;         /* amber-400 */
+      --danger: #fb7185;       /* rose-400 */
+      --transition: all 0.3s ease;
+    }
+    * { box-sizing: border-box; }
+    html, body { height: 100%; }
+    body {
+      margin: 0;
+      background: radial-gradient(1200px 800px at 70% -10%, rgba(56,189,248,0.15), transparent 60%),
+                  radial-gradient(800px 600px at 10% 110%, rgba(167,139,250,0.15), transparent 60%),
+                  var(--bg);
+      color: var(--text);
+      font-family: ui-sans-serif, system-ui, -apple-system, Segoe UI, Roboto, Ubuntu, Cantarell, Noto Sans, Arial, "Apple Color Emoji", "Segoe UI Emoji";
+      line-height: 1.45;
+      overflow-x: hidden;
+    }
+    header {
+      padding: 24px 20px 8px;
+      text-align: center;
+    }
+    h1 {
+      margin: 0;
+      font-size: clamp(20px, 3.5vw, 32px);
+      letter-spacing: 0.3px;
+      background: linear-gradient(to right, var(--accent), var(--accent-2));
+      -webkit-background-clip: text;
+      background-clip: text;
+      color: transparent;
+      display: inline-block;
+    }
+    p.subtitle {
+      margin: 6px 0 0;
+      color: var(--muted);
+      font-size: clamp(12px, 2.2vw, 16px);
+      max-width: 800px;
+      margin-left: auto;
+      margin-right: auto;
+    }
+
+    .canvas-wrap {
+      width: 100%;
+      max-width: 1100px;
+      margin: 18px auto 28px;
+      padding: 12px;
+      border-radius: 16px;
+      background: linear-gradient(180deg, rgba(255,255,255,0.02), rgba(255,255,255,0.01));
+      box-shadow: 0 10px 35px rgba(0,0,0,0.35), inset 0 1px 0 rgba(255,255,255,0.03);
+      position: relative;
+      overflow: hidden;
+    }
+    .canvas-wrap::before {
+      content: '';
+      position: absolute;
+      top: 0;
+      left: 0;
+      right: 0;
+      height: 1px;
+      background: linear-gradient(to right, transparent, rgba(255,255,255,0.1), transparent);
+      z-index: 1;
+    }
+
+    .toolbar {
+      display: flex;
+      justify-content: center;
+      flex-wrap: wrap;
+      gap: 10px;
+      padding: 8px 10px 14px;
+    }
+    .btn {
+      appearance: none;
+      border: 1px solid rgba(255,255,255,0.09);
+      background: rgba(255,255,255,0.06);
+      color: var(--text);
+      padding: 10px 14px;
+      border-radius: 12px;
+      cursor: pointer;
+      font-weight: 600;
+      font-size: 14px;
+      transition: var(--transition);
+      backdrop-filter: blur(6px);
+      display: flex;
+      align-items: center;
+      gap: 6px;
+    }
+    .btn:hover { 
+      background: rgba(255,255,255,0.10); 
+      border-color: rgba(255,255,255,0.18);
+      transform: translateY(-2px);
+      box-shadow: 0 4px 12px rgba(0,0,0,0.2);
+    }
+    .btn:active { transform: translateY(0); }
+    .btn svg {
+      width: 16px;
+      height: 16px;
+      fill: currentColor;
+    }
+
+    /* SVG node styles */
+    .node {
+      filter: drop-shadow(0 8px 18px rgba(0,0,0,0.35));
+      cursor: pointer;
+      transition: var(--transition);
+    }
+    .node:hover {
+      filter: drop-shadow(0 12px 24px rgba(0,0,0,0.4));
+      transform: scale(1.02);
+    }
+    .node rect {
+      fill: var(--card);
+      stroke: rgba(255,255,255,0.18);
+      stroke-width: 1.25;
+      rx: 14; ry: 14;
+      transition: var(--transition);
+    }
+    .node:hover rect {
+      stroke-width: 2;
+    }
+    .node text.title {
+      font-weight: 800;
+      font-size: 15px;
+      letter-spacing: .2px;
+      transition: var(--transition);
+    }
+    .node:hover text.title {
+      font-size: 15.5px;
+    }
+    .node text.item {
+      font-size: 12.5px;
+      fill: var(--muted);
+    }
+    .center rect { stroke: var(--accent); }
+    .branch-1 rect { stroke: var(--accent); }
+    .branch-2 rect { stroke: var(--accent-2); }
+    .branch-3 rect { stroke: var(--ok); }
+    .branch-4 rect { stroke: var(--warn); }
+    .branch-5 rect { stroke: var(--danger); }
+
+    .arrow { 
+      stroke: rgba(203,213,225,0.75); 
+      stroke-width: 2; 
+      marker-end: url(#arrowhead);
+      transition: var(--transition);
+    }
+
+    /* Highlighted state for nodes and connections */
+    .node.highlighted rect {
+      filter: url(#glow);
+    }
+    .node.highlighted ~ path.arrow {
+      stroke-width: 3;
+      stroke: currentColor;
+    }
+
+    /* Layout transition */
+    #links-radial, #links-flow {
+      transition: opacity 0.3s ease;
+    }
+
+    /* Legend */
+    .legend {
+      display: flex;
+      justify-content: center;
+      flex-wrap: wrap;
+      gap: 12px;
+      margin-top: 20px;
+      padding: 0 10px;
+    }
+    .legend-item {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      font-size: 12px;
+    }
+    .legend-color {
+      width: 12px;
+      height: 12px;
+      border-radius: 50%;
+    }
+
+    footer { 
+      text-align:center; 
+      color: var(--muted); 
+      font-size: 12px; 
+      padding: 10px 0 20px;
+      max-width: 800px;
+      margin: 0 auto;
+    }
+
+    @media (max-width: 720px) {
+      .canvas-wrap { padding: 6px; }
+      .toolbar { flex-direction: column; align-items: center; }
+      .btn { width: 220px; justify-content: center; }
+    }
+
+    /* Print styles */
+    @media print {
+      body {
+        background: white;
+        color: black;
+      }
+      .toolbar {
+        display: none;
+      }
+      .canvas-wrap {
+        box-shadow: none;
+        background: white;
+      }
+      .node rect {
+        fill: white;
+        stroke: black;
+      }
+      .node text {
+        fill: black;
+      }
+      .arrow {
+        stroke: black;
+      }
+    }
+  </style>
+</head>
+<body>
+  <header>
+    <h1>Mindmap / Diagram Alur: Menentukan PTN Favorit</h1>
+    <p class="subtitle">Mulai dari pusat (tujuan), lalu jelajahi cabang: Kenali Diri → Riset PTN → Pertimbangan → Peluang → Bandingkan & Pilih.</p>
+  </header>
+
+  <div class="canvas-wrap">
+    <div class="toolbar">
+      <button class="btn" id="toggleLayout">
+        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24">
+          <path d="M12 2a10 10 0 1010 10A10 10 0 0012 2zm0 18a8 8 0 118-8 8 8 0 01-8 8zm-1-7.59V8a1 1 0 012 0v4.59l2.3-2.3a1 1 0 011.4 1.42l-4 4a1 1 0 01-1.4 0l-4-4a1 1 0 111.4-1.42z"/>
+        </svg>
+        Ubah Tata Letak (Radial/Flow)
+      </button>
+      <button class="btn" id="downloadSVG">
+        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24">
+          <path d="M21 14a1 1 0 00-1 1v4a1 1 0 01-1 1H5a1 1 0 01-1-1v-4a1 1 0 00-2 0v4a3 3 0 003 3h14a3 3 0 003-3v-4a1 1 0 00-1-1zm-9.71 1.71a1 1 0 00.33.21.94.94 0 00.76 0 1 1 0 00.33-.21l4-4a1 1 0 00-1.42-1.42L13 12.59V3a1 1 0 00-2 0v9.59l-2.29-2.29a1 1 0 10-1.42 1.42z"/>
+        </svg>
+        Unduh SVG
+      </button>
+      <button class="btn" id="resetView">
+        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24">
+          <path d="M10 16.5a1 1 0 001-1v-9a1 1 0 00-2 0v9a1 1 0 001 1zm4 0a1 1 0 001-1v-9a1 1 0 00-2 0v9a1 1 0 001 1zm-6.5 2h9a1.5 1.5 0 001.5-1.5v-11A1.5 1.5 0 0016.5 5h-9A1.5 1.5 0 006 6.5v11a1.5 1.5 0 001.5 1.5z"/>
+        </svg>
+        Reset Zoom
+      </button>
+    </div>
+
+    <!-- Responsive SVG with two layouts switched via JS -->
+    <svg id="map" viewBox="0 0 1200 800" width="100%" height="auto" role="img" aria-label="Mindmap Menentukan PTN Favorit">
+      <defs>
+        <marker id="arrowhead" markerWidth="10" markerHeight="7" refX="9" refY="3.5" orient="auto">
+          <polygon points="0 0, 10 3.5, 0 7" fill="rgba(203,213,225,0.85)"></polygon>
+        </marker>
+        
+        <!-- Glow filter for highlighting -->
+        <filter id="glow" height="300%" width="300%" x="-75%" y="-75%">
+          <feMorphology operator="dilate" radius="2" in="SourceAlpha" result="thicken" />
+          <feGaussianBlur in="thicken" stdDeviation="5" result="blurred" />
+          <feFlood flood-color="currentColor" result="glowColor" />
+          <feComposite in="glowColor" in2="blurred" operator="in" result="softGlow" />
+          <feMerge>
+            <feMergeNode in="softGlow"/>
+            <feMergeNode in="SourceGraphic"/>
+          </feMerge>
+        </filter>
+      </defs>
+
+      <!-- CENTER NODE -->
+      <g class="node center" id="center" transform="translate(500,320)" tabindex="0" aria-label="Tentukan PTN Favorit: Tujuan dan kriteria utama">
+        <rect width="200" height="100"></rect>
+        <text x="100" y="40" text-anchor="middle" class="title">Tentukan PTN Favorit</text>
+        <text x="100" y="66" text-anchor="middle" class="item">Tujuan & kriteria utama</text>
+      </g>
+
+      <!-- BRANCH 1: Kenali Diri -->
+      <g class="node branch-1" id="b1" transform="translate(170,120)" tabindex="0" aria-label="Kenali Diri: Minat dan bakat, Gaya belajar dan kekuatan diri, Tujuan karier jangka panjang">
+        <rect width="260" height="140"></rect>
+        <text x="130" y="32" text-anchor="middle" class="title">1) Kenali Diri</text>
+        <text x="16" y="62" class="item">• Minat & bakat (sains/sosial/seni/teknologi)</text>
+        <text x="16" y="84" class="item">• Gaya belajar & kekuatan diri</text>
+        <text x="16" y="106" class="item">• Tujuan karier jangka panjang</text>
+      </g>
+
+      <!-- BRANCH 2: Riset PTN -->
+      <g class="node branch-2" id="b2" transform="translate(800,120)" tabindex="0" aria-label="Riset PTN: Akreditasi dan reputasi jurusan, Peringkat nasional dan global, Dosen riset dan jejaring alumni, Fasilitas lab perpustakaan dan kampus">
+        <rect width="260" height="160"></rect>
+        <text x="130" y="32" text-anchor="middle" class="title">2) Riset PTN</text>
+        <text x="16" y="62" class="item">• Akreditasi & reputasi jurusan</text>
+        <text x="16" y="84" class="item">• Peringkat nasional & global</text>
+        <text x="16" y="106" class="item">• Dosen, riset, jejaring alumni</text>
+        <text x="16" y="128" class="item">• Fasilitas: lab, perpustakaan, kampus</text>
+      </g>
+
+      <!-- BRANCH 3: Pertimbangan Pribadi -->
+      <g class="node branch-3" id="b3" transform="translate(140,500)" tabindex="0" aria-label="Pertimbangan Pribadi: Lokasi dan lingkungan hidup, Biaya UKT beasiswa dan biaya hidup, Organisasi komunitas dan ekosistem, Ketersediaan magang dan industri">
+        <rect width="290" height="160"></rect>
+        <text x="145" y="32" text-anchor="middle" class="title">3) Pertimbangan Pribadi</text>
+        <text x="16" y="62" class="item">• Lokasi & lingkungan hidup</text>
+        <text x="16" y="84" class="item">• Biaya: UKT, beasiswa, biaya hidup</text>
+        <text x="16" y="106" class="item">• Organisasi, komunitas, ekosistem</text>
+        <text x="16" y="128" class="item">• Ketersediaan magang & industri</text>
+      </g>
+
+      <!-- BRANCH 4: Peluang Masuk -->
+      <g class="node branch-4" id="b4" transform="translate(835,500)" tabindex="0" aria-label="Peluang Masuk: Daya tampung dan keketatan, Nilai rapor UTBK dan portofolio, Jalur SNBP SNBT dan mandiri, Strategi utama dan cadangan">
+        <rect width="255" height="160"></rect>
+        <text x="127.5" y="32" text-anchor="middle" class="title">4) Peluang Masuk</text>
+        <text x="16" y="62" class="item">• Daya tampung & keketatan</text>
+        <text x="16" y="84" class="item">• Nilai rapor/UTBK, portofolio</text>
+        <text x="16" y="106" class="item">• Jalur: SNBP/SNBT/mandiri</text>
+        <text x="16" y="128" class="item">• Strategi: utama vs cadangan</text>
+      </g>
+
+      <!-- BRANCH 5: Bandingkan & Pilih -->
+      <g class="node branch-5" id="b5" transform="translate(480,640)" tabindex="0" aria-label="Bandingkan dan Pilih: Tabel perbandingan, 1-2 pilihan utama dan cadangan">
+        <rect width="240" height="120"></rect>
+        <text x="120" y="32" text-anchor="middle" class="title">5) Bandingkan & Pilih</text>
+        <text x="16" y="62" class="item">• Tabel perbandingan</text>
+        <text x="16" y="84" class="item">• 1–2 pilihan utama + cadangan</text>
+      </g>
+
+      <!-- CONNECTORS (default: radial) -->
+      <g id="links-radial">
+        <path class="arrow" d="M500,370 C430,360 380,320 330,260" data-from="center" data-to="b1" />
+        <path class="arrow" d="M700,370 C770,360 830,320 900,260" data-from="center" data-to="b2" />
+        <path class="arrow" d="M520,420 C430,460 360,480 320,520" data-from="center" data-to="b3" />
+        <path class="arrow" d="M680,420 C770,460 830,480 900,520" data-from="center" data-to="b4" />
+        <path class="arrow" d="M600,420 C600,520 600,560 600,640" data-from="center" data-to="b5" />
+      </g>
+
+      <!-- CONNECTORS (flow layout: hidden by default) -->
+      <g id="links-flow" style="display:none; opacity: 0;">
+        <!-- center to b1 -->
+        <path class="arrow" d="M600,370 L 600,200 C 600,180 560,180 520,180 L 430,180" data-from="center" data-to="b1" />
+        <!-- center to b2 -->
+        <path class="arrow" d="M600,370 L 600,200 C 600,180 640,180 680,180 L 800,180" data-from="center" data-to="b2" />
+        <!-- center to b3 -->
+        <path class="arrow" d="M600,420 L 600,520 L 430,520" data-from="center" data-to="b3" />
+        <!-- center to b4 -->
+        <path class="arrow" d="M600,420 L 600,520 L 835,520" data-from="center" data-to="b4" />
+        <!-- center to b5 -->
+        <path class="arrow" d="M600,420 L 600,640" data-from="center" data-to="b5" />
+      </g>
+    </svg>
+
+    <div class="legend">
+      <div class="legend-item">
+        <div class="legend-color" style="background-color: var(--accent);"></div>
+        <span>Kenali Diri & Tujuan</span>
+      </div>
+      <div class="legend-item">
+        <div class="legend-color" style="background-color: var(--accent-2);"></div>
+        <span>Riset PTN</span>
+      </div>
+      <div class="legend-item">
+        <div class="legend-color" style="background-color: var(--ok);"></div>
+        <span>Pertimbangan Pribadi</span>
+      </div>
+      <div class="legend-item">
+        <div class="legend-color" style="background-color: var(--warn);"></div>
+        <span>Peluang Masuk</span>
+      </div>
+      <div class="legend-item">
+        <div class="legend-color" style="background-color: var(--danger);"></div>
+        <span>Bandingkan & Pilih</span>
+      </div>
+    </div>
+  </div>
+
+  <footer>
+    Tip: Klik "Ubah Tata Letak" untuk memilih mode radial atau flow. Klik pada setiap node untuk menyorot cabang terkait. Anda juga bisa unduh SVG untuk dipakai di presentasi.
+  </footer>
+
+  <script>
+    const toggleBtn = document.getElementById('toggleLayout');
+    const linksRadial = document.getElementById('links-radial');
+    const linksFlow = document.getElementById('links-flow');
+    const resetViewBtn = document.getElementById('resetView');
+    const nodes = document.querySelectorAll('.node');
+    const arrows = document.querySelectorAll('.arrow');
+    let radial = true;
+    let currentScale = 1;
+    let panning = false;
+    let startPoint = { x: 0, y: 0 };
+    let viewBox = { x: 0, y: 0, w: 1200, h: 800 };
+    const svg = document.getElementById('map');
+
+    // Layout toggle functionality
+    toggleBtn.addEventListener('click', () => {
+      radial = !radial;
+      
+      if (radial) {
+        linksRadial.style.display = 'block';
+        setTimeout(() => {
+          linksRadial.style.opacity = '1';
+          linksFlow.style.opacity = '0';
+        }, 10);
+        setTimeout(() => {
+          linksFlow.style.display = 'none';
+        }, 300);
+      } else {
+        linksFlow.style.display = 'block';
+        setTimeout(() => {
+          linksFlow.style.opacity = '1';
+          linksRadial.style.opacity = '0';
+        }, 10);
+        setTimeout(() => {
+          linksRadial.style.display = 'none';
+        }, 300);
+      }
+      
+      toggleBtn.innerHTML = `
+        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24">
+          <path d="M12 2a10 10 0 1010 10A10 10 0 0012 2zm0 18a8 8 0 118-8 8 8 0 01-8 8zm-1-7.59V8a1 1 0 012 0v4.59l2.3-2.3a1 1 0 011.4 1.42l-4 4a1 1 0 01-1.4 0l-4-4a1 1 0 111.4-1.42z"/>
+        </svg>
+        ${radial ? 'Ubah Tata Letak (Radial/Flow)' : 'Ubah Tata Letak (Flow/Radial)'}
+      `;
+    });
+
+    // Download SVG
+    document.getElementById('downloadSVG').addEventListener('click', () => {
+      const svg = document.getElementById('map');
+      const serializer = new XMLSerializer();
+      let source = serializer.serializeToString(svg);
+      if(!source.match(/^<svg[^>]+xmlns=\"http:\/\/www.w3.org\/2000\/svg\"/)) {
+        source = source.replace('<svg', '<svg xmlns="http://www.w3.org/2000/svg"');
+      }
+      if(!source.match(/^<svg[^>]+xmlns:xlink=\"http:\/\/www.w3.org\/1999\/xlink\"/)) {
+        source = source.replace('<svg', '<svg xmlns:xlink="http://www.w3.org/1999/xlink"');
+      }
+      const url = 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(source);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = 'mindmap-ptn-favorit.svg';
+      document.body.appendChild(a);
+      a.click();
+      document.body.removeChild(a);
+    });
+
+    // Node highlighting on interaction
+    nodes.forEach(node => {
+      // Mouse events
+      node.addEventListener('mouseenter', highlightNode);
+      node.addEventListener('mouseleave', removeHighlight);
+      
+      // Keyboard navigation
+      node.addEventListener('focus', highlightNode);
+      node.addEventListener('blur', removeHighlight);
+      
+      // Touch devices
+      node.addEventListener('touchstart', highlightNode, { passive: true });
+    });
+
+    function highlightNode(e) {
+      // Remove any existing highlights
+      removeHighlight();
+      
+      const nodeId = this.id;
+      this.classList.add('highlighted');
+      
+      // Highlight connected arrows
+      arrows.forEach(arrow => {
+        if (arrow.getAttribute('data-to') === nodeId || arrow.getAttribute('data-from') === nodeId) {
+          arrow.style.strokeWidth = '3';
+          arrow.style.stroke = getComputedStyle(this).stroke;
+        }
+      });
+    }
+
+    function removeHighlight() {
+      nodes.forEach(node => node.classList.remove('highlighted'));
+      arrows.forEach(arrow => {
+        arrow.style.strokeWidth = '2';
+        arrow.style.stroke = 'rgba(203,213,225,0.75)';
+      });
+    }
+
+    // Zoom and pan functionality
+    resetViewBtn.addEventListener('click', () => {
+      svg.setAttribute('viewBox', '0 0 1200 800');
+    });
+
+    // Add keyboard navigation
+    document.addEventListener('keydown', (e) => {
+      if (e.key === 'Escape') {
+        removeHighlight();
+      }
+    });
+
+    // Improved print functionality
+    window.addEventListener('beforeprint', () => {
+      // Ensure radial layout is active for printing
+      linksRadial.style.display = 'block';
+      linksRadial.style.opacity = '1';
+      linksFlow.style.display = 'none';
+    });
+  </script>
+</body>
+</html>
